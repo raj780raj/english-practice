@@ -1,0 +1,283 @@
+<html lang="en"><head>
+    <meta charset="UTF-8">
+    <title>English Speaking Academy</title>
+    <style>
+        body { font-family: sans-serif; background: #f0f4f8; text-align: center; padding: 20px; margin: 0; }
+        .card { background: white; padding: 30px; border-radius: 24px; box-shadow: 0 10px 30px rgba(0,0,0,0.08); max-width: 460px; margin: auto; position: relative; border: 1px solid #e2e8f0; }
+        
+        /* Top Navigation & Stats Bars */
+        .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+        .score-badge { background: #f1f5f9; color: #334155; padding: 6px 12px; border-radius: 20px; font-size: 13px; font-weight: bold; border: 1px solid #e2e8f0; }
+        .download-btn { background: #0284c7; color: white; border: none; padding: 8px 14px; font-size: 12px; font-weight: bold; border-radius: 8px; cursor: pointer; }
+        
+        /* Mode Switcher Buttons */
+        .mode-container { display: flex; background: #e2e8f0; padding: 4px; border-radius: 12px; margin-bottom: 20px; }
+        .mode-btn { flex: 1; border: none; padding: 10px; font-weight: bold; border-radius: 9px; cursor: pointer; font-size: 14px; transition: 0.2s; color: #64748b; background: transparent; }
+        .mode-btn.active { background: white; color: #1e293b; box-shadow: 0 2px 6px rgba(0,0,0,0.05); }
+        
+        /* Phase Progress Trackers */
+        .phase-header { background: #0284c7; color: white; padding: 10px; border-radius: 12px; font-size: 14px; font-weight: bold; margin-bottom: 15px; display: flex; justify-content: space-between; }
+        .phase-selector { background: rgba(255,255,255,0.2); color: white; border: none; font-weight: bold; border-radius: 4px; padding: 2px 5px; cursor: pointer; }
+        
+        .instruction { font-size: 12px; color: #64748b; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; }
+        .kannada-prompt { font-size: 24px; font-weight: bold; color: #1e293b; margin: 12px 0; background: #f8fafc; padding: 20px; border-radius: 14px; border: 1px solid #e2e8f0; line-height: 1.5; }
+        
+        /* Interactive Control Elements */
+        .btn { background: #3b82f6; color: white; border: none; padding: 16px; font-size: 16px; font-weight: bold; border-radius: 12px; width: 100%; cursor: pointer; margin-bottom: 10px; box-shadow: 0 4px 6px rgba(59,130,246,0.1); }
+        .btn-mic { background: #10b981; box-shadow: 0 4px 6px rgba(16,185,129,0.1); }
+        .btn-hint { background: #f8fafc; color: #475569; border: 2px dashed #cbd5e1; box-shadow: none; }
+        .hint-box { background: #fdf2f8; border: 1px solid #fbcfe8; padding: 14px; border-radius: 12px; margin-bottom: 15px; font-size: 18px; font-weight: bold; color: #db2777; line-height: 1.4; }
+        
+        /* Notifications & Outputs */
+        .result { font-size: 16px; font-weight: bold; margin-top: 15px; padding: 10px; border-radius: 8px; }
+        .success { color: #10b981; background: #ecfdf5; }
+        .error { color: #ef4444; background: #fef2f2; }
+        .transcript { font-style: italic; color: #64748b; margin-top: 8px; font-size: 13px; }
+    </style>
+</head>
+<body contenteditable="false">
+
+<div class="card">
+    <div class="top-bar">
+        <button class="download-btn" onclick="downloadStandaloneApp()">📥 Save App File</button>
+        <div class="score-badge" id="globalScoreDisplay">Total: 0 XP</div>
+    </div>
+
+    <!-- Active Level Control Banner -->
+    <div class="phase-header">
+        <span id="phaseTitleDisplay">Phase 1: Essentials</span>
+        <div>
+            <label for="phaseSelect" style="font-size:11px;">Jump:</label>
+            <select id="phaseSelect" class="phase-selector" onchange="changePhaseViaDropdown(this.value)">
+                <option value="1">P1 (Open)</option>
+                <option value="2" id="opt2" disabled="">Phase 2 (Needs 50 XP)</option>
+                <option value="3" id="opt3" disabled="">Phase 3 (Needs 100 XP)</option>
+                <option value="4" id="opt4" disabled="">Phase 4 (Needs 140 XP)</option>
+                <option value="5" id="opt5" disabled="">Phase 5 (Needs 170 XP)</option>
+            </select>
+        </div>
+    </div>
+
+    <!-- Practice vs Test Mode Tab Switcher -->
+    <div class="mode-container">
+        <button class="mode-btn active" id="modePractice" onclick="switchMode('practice')">🛠️ Practice Mode</button>
+        <button class="mode-btn" id="modeTest" onclick="switchMode('test')">🎯 Test Mode</button>
+    </div>
+
+    <div class="instruction" id="modeInstruction">Practice Session: Listen to the hint freely!</div>
+    <div class="kannada-prompt" id="knDisplay">ನಿಮ್ಮ ಹೆಸರು ಏನು?</div>
+    
+    <!-- Dynamic Helper Box for Practice Sessions -->
+    <button class="btn btn-hint" id="hintBtn" onclick="showHint()">🔊 Listen to Audio Pronunciation</button>
+    <div class="hint-box" id="hintBox" style="display: block;">What is your name?</div>
+
+    <button class="btn btn-mic" id="micBtn" onclick="testEnglishSpeech()">🎙️ Click &amp; Speak Translation</button>
+    <button class="btn" onclick="nextPhrase()" style="background: #475569;">Next Phrase ▶</button>
+
+    <div class="result" id="resultMsg" style="display:none;"></div>
+    <div class="transcript" id="transcriptDisplay"></div>
+</div>
+
+<script>
+    // Robust Roadmap Dictionary containing 5 progression milestones
+    const phraseDatabase = {
+        1: {
+            name: "Phase 1: Essentials", reqXp: 0,
+            items: [
+                { kn: "ನಿಮ್ಮ ಹೆಸರು ಏನು?", en: "what is your name", display: "What is your name?" },
+                { kn: "ನೀವು ಹೇಗಿದ್ದೀರಾ?", en: "how are you", display: "How are you?" },
+                { kn: "ನನಗೆ ಸಹಾಯ ಬೇಕು.", en: "i need some help", display: "I need some help." },
+                { kn: "ನಾಳೆ ಭೇಟಿಯಾಗೋಣ.", en: "lets meet tomorrow", display: "Let's meet tomorrow." },
+                { kn: "ಇದರ ಬೆಲೆ ಎಷ್ಟು?", en: "how much does this cost", display: "How much does this cost?" }
+            ]
+        },
+        2: {
+            name: "Phase 2: Day-to-Day Social", reqXp: 50,
+            items: [
+                { kn: "ದಯವಿಟ್ಟು ನನಗೆ ಹತ್ತಿರದ ಮೆಟ್ರೋ ನಿಲ್ದಾಣಕ್ಕೆ ದಾರಿ ತೋರಿಸುತ್ತೀರಾ?", en: "could you please guide me to the nearest metro station", display: "Could you please guide me to the nearest metro station?" },
+                { kn: "ನಾನು ಬೆಂಗಳೂರಿಗೆ ಬಂದು ಎರಡು ವರ್ಷಗಳಾಗಿವೆ.", en: "it has been two years since i came to bangalore", display: "It has been two years since I came to Bangalore." },
+                { kn: "ಇತ್ತೀಚೆಗೆ ಹವಾಮಾನ ತುಂಬಾ ಬಿಸಿಯಾಗಿದೆ.", en: "the weather has been very hot recently", display: "The weather has been very hot recently." },
+                { kn: "ನಿಮ್ಮನ್ನು ಭೇಟಿಯಾಗಿದ್ದು ತುಂಬಾ ಸಂತೋಷವಾಯಿತು.", en: "it was wonderful meeting you today", display: "It was wonderful meeting you today." },
+                { kn: "ನಾನು ಸಂಜೆ ಗೆಳೆಯರೊಂದಿಗೆ ಹೊರಗೆ ಹೋಗುತ್ತಿದ್ದೇನೆ.", en: "i am going out with friends this evening", display: "I am going out with friends this evening." }
+            ]
+        },
+        3: {
+            name: "Phase 3: Operations & Workspace", reqXp: 100,
+            items: [
+                { kn: "ದಯವಿಟ್ಟು ಈ ವಾರದ ಅಂತ್ಯದೊಳಗೆ ಅಂತಿಮ ವೆಚ್ಚದ ಅಂದಾಜನ್ನು ನನಗೆ ಕಳುಹಿಸಿಕೊಡಿ.", en: "please send me the final cost estimation by the end of this week", display: "Please send me the final cost estimation by the end of this week." },
+                { kn: "ನಾವು ಗ್ರಾಹಕರಿಗೆ ಹೊಸ ಉತ್ಪನ್ನದ ಕ್ಯಾಟಲಾಗ್ ಅನ್ನು ಪ್ರಸ್ತುತಪಡಿಸಬೇಕು.", en: "we need to present the new product catalog to the client", display: "We need to present the new product catalog to the client." },
+                { kn: "ಈ ಆರ್ដರ್ ಅನ್ನು ಸಮಯಕ್ಕೆ ಸರಿಯಾಗಿ ತಲುಪಿಸಲು ತಂಡವು ಶ್ರಮಿಸುತ್ತಿದೆ.", en: "the team is working hard to fulfill this order on time", display: "The team is working hard to fulfill this order on time." },
+                { kn: "ಮುಂದಿನ ಹಂತಗಳಿಗೆ ಮುಂದುವರಿಯುವ ಮುನ್ನ ನಿಮ್ಮ ಅನುಮೋದನೆಗಾಗಿ ನಾನು ಕಾಯುತ್ತಿದ್ದೇನೆ.", en: "i am waiting for your approval before proceeding to the next steps", display: "I am waiting for your approval before proceeding to the next steps." }
+            ]
+        },
+        4: {
+            name: "Phase 4: Client Conversations", reqXp: 140,
+            items: [
+                { kn: "ನಾವು ಉತ್ತಮ ಗುಣಮಟ್ಟದ ಮುದ್ರಣವನ್ನು ಖಚಿತಪಡಿಸಿಕೊಳ್ಳುತ್ತೇವೆ.", en: "we ensure the highest quality of printing", display: "We ensure the highest quality of printing." },
+                { kn: "ನಿಮ್ಮ ಕಸ್ಟಮ್ ಆರ್ಡರ್ ಸಿದ್ಧವಾಗಿದೆ ಮತ್ತು ಇಂದು ಶಿಪ್ ಮಾಡಲಾಗುತ್ತದೆ.", en: "your custom order is ready and will be shipped today", display: "Your custom order is ready and will be shipped today." },
+                { kn: "ಬೃಹತ್ ಆರ್ಡರ್‌ಗಳ ಮೇಲೆ ನಾವು ವಿಶೇಷ ರಿಯಾಯಿತಿಗಳನ್ನು ನೀಡುತ್ತೇವೆ.", en: "we offer special discounts on bulk orders", display: "We offer special discounts on bulk orders." }
+            ]
+        },
+        5: {
+            name: "Phase 5: Advanced Business", reqXp: 170,
+            items: [
+                { kn: "ವಿನ್ಯಾಸದ ಬದಲಾವಣೆಗಳನ್ನು ಪರಿಶೀಲಿಸಲು ನಾಳೆ ಬೆಳಿಗ್ಗೆ ಒಂದು ಸಣ್ಣ ಸಭೆಯನ್ನು ನಿಗದಿಪಡಿಸೋಣ.", en: "lets schedule a brief sync tomorrow morning to review the layout design changes", display: "Let's schedule a brief sync tomorrow morning to review the layout design changes." },
+                { kn: "ಮಾರುಕಟ್ಟೆಯಲ್ಲಿ ಸ್ಪರ್ಧಾತ್ಮಕವಾಗಿರಲು ನಾವು ನಮ್ಮ ಡಿಜಿಟಲ್ ಕ್ಯಾಟಲಾಗ್ ಅನ್ನು ನವೀಕರಿಸಬೇಕು.", en: "we must update our digital catalog to stay competitive in the market", display: "We must update our digital catalog to stay competitive in the market." }
+            ]
+        }
+    };
+
+    let currentPhase = 1;
+    let currentItemIdx = 0;
+    let totalScore = 0;
+    let activeMode = 'practice'; // 'practice' or 'test'
+    let testHintUsed = false;
+
+    function initApp() {
+        loadPhrase();
+        updateLockStatus();
+    }
+
+    function loadPhrase() {
+        const currentList = phraseDatabase[currentPhase].items;
+        const item = currentList[currentItemIdx];
+        
+        document.getElementById('knDisplay').innerText = item.kn;
+        document.getElementById('phaseTitleDisplay').innerText = phraseDatabase[currentPhase].name;
+        document.getElementById('hintBox').style.display = 'none';
+        document.getElementById('resultMsg').style.display = 'none';
+        document.getElementById('transcriptDisplay').innerText = '';
+        testHintUsed = false;
+
+        // Auto-show English text if in practice mode
+        if (activeMode === 'practice') {
+            document.getElementById('hintBox').innerText = item.display;
+            document.getElementById('hintBox').style.display = 'block';
+            document.getElementById('hintBtn').innerText = "🔊 Listen to Audio Pronunciation";
+        } else {
+            document.getElementById('hintBtn').innerText = "💡 Need help? Show Hint (No XP)";
+        }
+    }
+
+    function switchMode(mode) {
+        activeMode = mode;
+        document.getElementById('modePractice').className = (mode === 'practice') ? "mode-btn active" : "mode-btn";
+        document.getElementById('modeTest').className = (mode === 'test') ? "mode-btn active" : "mode-btn";
+        
+        if (mode === 'practice') {
+            document.getElementById('modeInstruction').innerText = "Practice Session: Listen to the hint freely!";
+        } else {
+            document.getElementById('modeInstruction').innerText = "Test Mode: English hidden! Speak from memory for +10 XP.";
+        }
+        loadPhrase();
+    }
+
+    function showHint() {
+        const item = phraseDatabase[currentPhase].items[currentItemIdx];
+        document.getElementById('hintBox').innerText = item.display;
+        document.getElementById('hintBox').style.display = 'block';
+        
+        if (activeMode === 'test') {
+            testHintUsed = true;
+        }
+
+        // Native voice synthesis accent guide
+        const utterance = new SpeechSynthesisUtterance(item.display);
+        utterance.lang = 'en-US';
+        window.speechSynthesis.speak(utterance);
+    }
+
+    function testEnglishSpeech() {
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SpeechRecognition) { alert("Please use Google Chrome Browser!"); return; }
+        
+        const recognizer = new SpeechRecognition();
+        recognizer.lang = 'en-US';
+        
+        const micBtn = document.getElementById('micBtn');
+        micBtn.innerText = "Listening closely...";
+        micBtn.style.backgroundColor = "#d97706";
+        
+        recognizer.start();
+        
+        recognizer.onresult = function(event) {
+            const rawSpoken = event.results[0][0].transcript;
+            const processedSpoken = rawSpoken.toLowerCase().replace(/[.,\/#!$%\^&\*';:{}=\-_`~?]/g,"").replace(/['’]/g, "").trim();
+            const correctTarget = phraseDatabase[currentPhase].items[currentItemIdx].en;
+            
+            document.getElementById('transcriptDisplay').innerText = `You said: "${rawSpoken}"`;
+            const resultMsg = document.getElementById('resultMsg');
+            resultMsg.style.display = 'block';
+
+            if (processedSpoken === correctTarget) {
+                resultMsg.className = "result success";
+                if (activeMode === 'practice') {
+                    resultMsg.innerText = "Excellent pronunciation! Try it in Test Mode next to score points. 👍";
+                } else {
+                    if (testHintUsed) {
+                        resultMsg.innerText = "Correct! Good practice, but no XP rewarded because the hint was opened. Try from pure memory next time!";
+                    } else {
+                        resultMsg.innerText = "Perfect Match! Pure Memory Recall! +10 XP 🎉";
+                        totalScore += 10;
+                        document.getElementById('globalScoreDisplay').innerText = `Total: ${totalScore} XP`;
+                        updateLockStatus();
+                    }
+                }
+            } else {
+                resultMsg.className = "result error";
+                resultMsg.innerText = "Pronunciation mismatch. Listen to the audio and try again!";
+            }
+        };
+        
+        recognizer.onspeechend = function() { recognizer.stop(); resetMicBtn(); };
+        recognizer.onerror = function() { recognizer.stop(); resetMicBtn(); };
+    }
+
+    function resetMicBtn() {
+        const micBtn = document.getElementById('micBtn');
+        micBtn.innerText = "🎙️ Click & Speak Translation";
+        micBtn.style.backgroundColor = "#10b981";
+    }
+
+    function nextPhrase() {
+        const currentList = phraseDatabase[currentPhase].items;
+        currentItemIdx = (currentItemIdx + 1) % currentList.length;
+        loadPhrase();
+    }
+
+    function updateLockStatus() {
+        for (let p in phraseDatabase) {
+            if (p == 1) continue;
+            const optionElement = document.getElementById(`opt${p}`);
+            if (totalScore >= phraseDatabase[p].reqXp) {
+                optionElement.disabled = false;
+                optionElement.innerText = `Phase ${p} (Unlocked)`;
+            } else {
+                optionElement.disabled = true;
+                optionElement.innerText = `Phase ${p} (Needs ${phraseDatabase[p].reqXp} XP)`;
+            }
+        }
+    }
+
+    function changePhaseViaDropdown(selectedPhase) {
+        currentPhase = parseInt(selectedPhase);
+        currentItemIdx = 0;
+        loadPhrase();
+    }
+
+    function downloadStandaloneApp() {
+        const fullHtml = document.documentElement.outerHTML;
+        const blob = new Blob([fullHtml], { type: 'text/html' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = 'EnglishAcademy_Roadmap.html';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    }
+
+    // Run layout bootloader
+    window.onload = initApp;
+</script>
+
+</body></html>
